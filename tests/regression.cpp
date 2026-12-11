@@ -231,6 +231,59 @@ static void test_failures() {
   }
 }
 
+static void test_navilink() {
+  Uart uart;
+  Link link(&uart);
+  Visitor visitor;
+  link.add_visitor(&visitor);
+  link.set_navilink_timing(true);
+
+  uint32_t &now = esphome::test_millis_ref();
+  now = 1000;
+
+  // Receiving a status packet in navilink mode must not transmit immediately.
+  uart.append(WATER_FRAME, sizeof(WATER_FRAME));
+  link.receive();
+  assert(visitor.water_count == 1 && uart.writes == 0);
+
+  // Bus silence below BUS_SILENCE_MS (20 ms) must not transmit.
+  now = 1019;
+  link.receive();
+  assert(uart.writes == 0);
+
+  // At 20 ms of silence, the initial NAVILINK_PRESENT heartbeat is sent.
+  now = 1020;
+  link.receive();
+  assert(uart.writes == 1 && uart.last_write_size == sizeof(NAVILINK_PRESENT));
+  assert(memcmp(uart.last_write, NAVILINK_PRESENT, sizeof(NAVILINK_PRESENT)) == 0);
+
+  // No duplicate announce before ANNOUNCE_INTERVAL_MS (2000 ms).
+  now = 3019;
+  link.receive();
+  assert(uart.writes == 1);
+
+  // Next NAVILINK_PRESENT heartbeat fires at 2000 ms.
+  now = 3020;
+  link.receive();
+  assert(uart.writes == 2);
+
+  // Queued recirculation off command waits for BUS_SILENCE_MS and spaces packets by CMD_SPACING_MS.
+  link.send_scheduled_recirculation_off_cmd();
+  assert(link.queued() == 4);  // 3 repeats + 1 follow-up
+  now = 3039;
+  link.receive();
+  assert(uart.writes == 2);
+  now = 3040;
+  link.receive();
+  assert(uart.writes == 3 && link.queued() == 3);
+  now = 4039;
+  link.receive();
+  assert(uart.writes == 3);
+  now = 4040;
+  link.receive();
+  assert(uart.writes == 4 && link.queued() == 2);
+}
+
 int main(int argc, char **argv) {
   // Bound a regression that leaves receive() looping without making progress.
   alarm(15);
@@ -239,5 +292,6 @@ int main(int argc, char **argv) {
   if (all || strcmp(test, "lengths") == 0) test_lengths();
   if (all || strcmp(test, "packets") == 0) test_packets();
   if (all || strcmp(test, "failures") == 0) test_failures();
+  if (all || strcmp(test, "navilink") == 0) test_navilink();
   printf("PASS: %s\n", test);
 }

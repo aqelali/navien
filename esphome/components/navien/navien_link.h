@@ -220,8 +220,8 @@ protected:
   void maybe_transmit();
   void send_recirc_cmd(uint8_t recirc_byte);
   void send_tokened_cmd(uint8_t power_byte, uint8_t temp_byte, uint8_t recirc_byte, uint8_t repeats);
-  static constexpr uint32_t BUS_SILENCE_MS = 50;
-  static constexpr uint32_t ANNOUNCE_INTERVAL_MS = 5000;
+  static constexpr uint32_t BUS_SILENCE_MS = 20;
+  static constexpr uint32_t ANNOUNCE_INTERVAL_MS = 2000;
   static constexpr uint32_t CMD_SPACING_MS = 1000;
   static constexpr uint8_t CMD_REPEATS = 3;       // recirculation (NaviLink sends 2)
   static constexpr uint8_t POWER_REPEATS = 5;     // NaviLink sends 5

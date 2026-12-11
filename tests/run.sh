@@ -6,7 +6,7 @@ source_dir="$test_dir/../esphome/components/navien"
 test_case=all
 
 usage() {
-  echo "Usage: $0 [--source COMPONENT_DIR] [--case all|lengths|packets|failures]"
+  echo "Usage: $0 [--source COMPONENT_DIR] [--case all|lengths|packets|failures|navilink]"
 }
 
 while [ "$#" -gt 0 ]; do
@@ -28,7 +28,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$test_case" in
-  all|lengths|packets|failures) ;;
+  all|lengths|packets|failures|navilink) ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -46,9 +46,17 @@ done
 cat > "$build_dir/esphome/core/helpers.h" <<'EOF'
 #pragma once
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <cstdio>
 #include <sys/types.h>
+namespace esphome {
+inline uint32_t &test_millis_ref() {
+  static uint32_t now = 0;
+  return now;
+}
+inline uint32_t millis() { return test_millis_ref(); }
+}  // namespace esphome
 EOF
 cat > "$build_dir/esphome/core/log.h" <<'EOF'
 #pragma once
