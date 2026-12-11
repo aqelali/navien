@@ -230,6 +230,7 @@ inline const char *navien_log_name(const EntityBase *entity) {
     void set_other_navilink_installed_sensor(binary_sensor::BinarySensor *sensor) { other_navilink_installed_sensor = sensor; }
     void set_error_code_sensor(sensor::Sensor * sensor) { error_code_sensor = sensor; }
     void set_error_level_sensor(sensor::Sensor *sensor) { error_level_sensor = sensor; }
+    void set_comm_errors_sensor(sensor::Sensor *sensor) { comm_errors_sensor = sensor; }
 
 #ifdef USE_SWITCH
     /**
@@ -283,6 +284,7 @@ inline const char *navien_log_name(const EntityBase *entity) {
     sensor::Sensor *days_since_install_sensor = nullptr;
     sensor::Sensor *error_code_sensor = nullptr;
     sensor::Sensor *error_level_sensor = nullptr;
+    sensor::Sensor *comm_errors_sensor = nullptr;
 
     text_sensor::TextSensor *controller_version_sensor = nullptr;
     text_sensor::TextSensor *panel_version_sensor = nullptr;

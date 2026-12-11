@@ -79,6 +79,7 @@ COMMAND_MODES = {"auto": 0, "legacy": 1, "navilink": 2}
 CONF_OTHER_NAVILINK_INSTALLED   = "other_navilink_installed"
 CONF_ERROR_CODE                 = "error_code"
 CONF_ERROR_LEVEL                = "error_level"
+CONF_COMM_ERRORS                = "comm_errors"
 
 
 CONFIG_SCHEMA = cv.All(
@@ -214,6 +215,12 @@ CONFIG_SCHEMA = cv.All(
                 accuracy_decimals=0,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
                 icon="mdi:alert-circle",
+            ),
+            cv.Optional(CONF_COMM_ERRORS): sensor.sensor_schema(
+                accuracy_decimals=0,
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+                state_class=STATE_CLASS_TOTAL_INCREASING,
+                icon="mdi:alert-circle-outline",
             ),
             cv.Optional(CONF_REAL_TIME): cv.boolean,
             cv.Optional(CONF_SRC): cv.int_range(min=0, max=15),
@@ -364,3 +371,7 @@ async def to_code(config):
     if CONF_ERROR_LEVEL in config:
         sens = await sensor.new_sensor(config[CONF_ERROR_LEVEL])
         cg.add(var.set_error_level_sensor(sens))
+
+    if CONF_COMM_ERRORS in config:
+        sens = await sensor.new_sensor(config[CONF_COMM_ERRORS])
+        cg.add(var.set_comm_errors_sensor(sens))

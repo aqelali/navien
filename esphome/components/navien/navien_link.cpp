@@ -91,6 +91,7 @@ void NavienLink::parse_packet(){
     }
     crc_c = NavienLink::checksum(this->recv_buffer.raw_data, HDR_SIZE + this->recv_buffer.hdr.len, seed);
     if (crc_c != crc_r){
+      this->error_count_++;
       ESP_LOGE(TAG, "SRC:0x%02X Status Packet checksum error: 0x%02X (calc) != 0x%02X (recv), seed=0x%02X", this->recv_buffer.hdr.src, crc_c, crc_r, seed);
       NavienLink::print_buffer(this->recv_buffer.raw_data, HDR_SIZE + this->recv_buffer.hdr.len + 1);
       break;
@@ -125,6 +126,7 @@ void NavienLink::parse_packet(){
 
 
 void NavienLink::on_error() {
+  this->error_count_++;
   ESP_LOGD(TAG, "Notifying visitors of communication error");
   for (uint8_t i = 0; i < NAVIEN_CASCADE_MAX; ++i) {
     if (visitors_[i]) {

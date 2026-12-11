@@ -542,6 +542,12 @@ void NavienBase::check_recirc_target_(bool allowed) {
     if (this->other_navilink_installed_sensor != nullptr)
       this->other_navilink_installed_sensor->publish_state(this->navien_link_->is_other_navilink_installed());
 
+    if (this->comm_errors_sensor != nullptr && this->navien_link_ != nullptr) {
+      const float count = static_cast<float>(this->navien_link_->get_error_count());
+      if (!this->comm_errors_sensor->has_state() || this->comm_errors_sensor->state != count)
+        this->comm_errors_sensor->publish_state(count);
+    }
+
     update_water_sensors();
     update_gas_sensors();
   }

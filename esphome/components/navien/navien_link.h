@@ -126,6 +126,7 @@ public:
    * Returns true if we're sharing the RS485 bus with another NaviLink-like device, otherwise false.
    */
   bool is_other_navilink_installed(){return this->other_navilink_installed;}
+  uint32_t get_error_count() const { return this->error_count_; }
   
   /**
    * Send commands
@@ -230,6 +231,7 @@ protected:
   uint32_t last_rx_ms_{0};
   uint32_t last_announce_ms_{0};
   uint32_t last_cmd_ms_{0};
+  uint32_t error_count_{0};
 };
 
   

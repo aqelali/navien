@@ -173,15 +173,16 @@ static void test_packets() {
   assert(memcmp(&visitor.water, CASCADE_WATER_FRAME + HDR_SIZE, sizeof(WATER_DATA)) == 0);
   assert(memcmp(&visitor.gas, CASCADE_GAS_FRAME + HDR_SIZE, sizeof(GAS_DATA)) == 0);
 
-  // A bad checksum must not publish another status update.
+  // A bad checksum must not publish another status update, and must increment error_count.
+  assert(link.get_error_count() == 0);
   uart.append(WATER_FRAME, sizeof(WATER_FRAME));
   uart.input[uart.size - 1] ^= 1;
   link.receive();
-  assert(visitor.water_count == 2);
+  assert(visitor.water_count == 2 && link.get_error_count() == 1);
   uart.append(NAVILINK_PRESENT, sizeof(NAVILINK_PRESENT));
   uart.input[uart.size - 1] ^= 1;
   link.receive();
-  assert(!link.is_other_navilink_installed() && visitor.errors == 1);
+  assert(!link.is_other_navilink_installed() && visitor.errors == 1 && link.get_error_count() == 2);
   uart.append(NAVILINK_PRESENT, sizeof(NAVILINK_PRESENT));
   link.receive();
   assert(link.is_other_navilink_installed());
