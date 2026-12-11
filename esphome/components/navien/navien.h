@@ -402,6 +402,10 @@ inline const char *navien_log_name(const EntityBase *entity) {
     // otherwie - false.
     bool is_connected;
 
+    // Consecutive parser/framing errors since the last valid status frame.
+    static constexpr uint8_t ERROR_RESET_THRESHOLD = 3;
+    uint8_t consecutive_errors_{0};
+
   public:
     bool is_hotbutton_mode_enabled() const { return state.hotbutton_mode_enabled; }
   };

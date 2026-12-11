@@ -173,6 +173,7 @@ void NavienBase::check_recirc_target_(bool allowed) {
     // Update the counter that will be used in assessment
     // of whether we're connected to navien or not
     this->received_cnt++;
+    this->consecutive_errors_ = 0;
     this->state.water.boiler_active = water.boiler_active & 0x01;
     this->state.water.dhw_set_temp = NavienLink::t2c(water.dhw_set_temp);
     this->state.water.outlet_temp = NavienLink::t2c(water.outlet_temp);
@@ -236,6 +237,7 @@ void NavienBase::check_recirc_target_(bool allowed) {
     // Update the counter that will be used in assessment
     // of whether we're connected to navien or not
     this->received_cnt++;
+    this->consecutive_errors_ = 0;
 
     this->state.gas.dhw_set_temp = NavienLink::t2c(gas.dhw_set_temp);
     this->state.gas.outlet_temp = NavienLink::t2c(gas.outlet_temp);
@@ -293,6 +295,15 @@ void NavienBase::check_recirc_target_(bool allowed) {
   }
 
   void Navien::on_error(){
+    if (this->consecutive_errors_ < ERROR_RESET_THRESHOLD) {
+      this->consecutive_errors_++;
+    }
+    if (this->consecutive_errors_ < ERROR_RESET_THRESHOLD) {
+      ESP_LOGW(TAG, "Transient RS-485 packet error (%u/%u), keeping sensor states",
+               this->consecutive_errors_, ERROR_RESET_THRESHOLD);
+      return;
+    }
+
     ESP_LOGW(TAG, "Communications interrupted, resetting states!");
 
     sensor::Sensor *sensors[] = {
