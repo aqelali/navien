@@ -697,16 +697,6 @@ void NavienBase::check_recirc_target_(bool allowed) {
 #ifdef USE_SWITCH
 void NavienOnOffSwitch::setup() {
   ESP_LOGCONFIG(TAG, "Setting up Switch '%s'...", navien_log_name(this));
-
-  bool initial_state = true;//this->get_initial_state_with_restore_mode().value_or(false);
-
-  // write state before setup
-  if (initial_state) {
-    this->turn_on();
-  } else {
-    this->turn_off();
-  }
-
 }
 
 void NavienOnOffSwitch::write_state(bool state) {
