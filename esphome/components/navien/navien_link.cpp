@@ -65,11 +65,13 @@ void NavienLink::parse_status_packet(){
              this->recv_buffer.water.recirculation_enabled);
     for (uint8_t i = 0; i < NAVIEN_CASCADE_MAX; ++i)
       if (visitors_[i]) visitors_[i]->on_water(recv_buffer.water, recv_buffer.hdr.src);
+    this->tx_armed_ = true;
     break;
   case PACKET_DST_GAS:
     ESP_LOGD(TAG, "SRC:0x%02X => Gas", this->recv_buffer.hdr.src);
     for (uint8_t i = 0; i < NAVIEN_CASCADE_MAX; ++i)
       if (visitors_[i]) visitors_[i]->on_gas(recv_buffer.gas, recv_buffer.hdr.src);
+    this->tx_armed_ = true;
     break;
   }
 }
@@ -306,6 +308,7 @@ void NavienLink::send_sh_set_temp_cmd(float temp){
 void NavienLink::set_navilink_timing(bool enable){
   if (enable == this->navilink_timing_) return;
   this->navilink_timing_ = enable;
+  if (enable) this->last_rx_ms_ = esphome::millis();
   ESP_LOGI(TAG, "Command mode: %s", enable ? "navilink (bus-idle timing, tokenized commands)" : "legacy");
 }
 
@@ -313,20 +316,29 @@ void NavienLink::set_navilink_timing(bool enable){
  * NaviLink-style bus access (command_mode: navilink, or auto on original NPE-A units).
  *
  * The unit answers status polls back to back and the bus has no flow control, so
- * transmitting immediately after a received packet can collide. Mirrors
- * dacarson/NavienManager, which is tested on an NPE-240A:
- *  - transmit only after BUS_SILENCE_MS of silence while not mid-packet
- *  - announce NAVILINK_PRESENT every ANNOUNCE_INTERVAL_MS instead of after every packet
+ * transmitting immediately after a received packet — or on a free-running timer that
+ * drifts into the unit's next status burst — can collide. Anchor every transmit to the
+ * quiet window [BUS_SILENCE_MS, BUS_TX_WINDOW_MS] right after a completed status packet:
+ *  - arm only on a valid status packet (parse_status_packet)
+ *  - transmit once the bus has been silent for BUS_SILENCE_MS..BUS_TX_WINDOW_MS
+ *  - announce NAVILINK_PRESENT at most once per ANNOUNCE_INTERVAL_MS
  *  - space control commands at least CMD_SPACING_MS apart
  */
 void NavienLink::maybe_transmit(){
-  if (this->recv_state != INITIAL || this->other_navilink_installed) return;
+  if (this->recv_state != INITIAL || this->other_navilink_installed || !this->tx_armed_) return;
   const uint32_t now = esphome::millis();
-  if (now - this->last_rx_ms_ < BUS_SILENCE_MS) return;
+  const uint32_t since_rx = now - this->last_rx_ms_;
+  if (since_rx < BUS_SILENCE_MS) return;
+  if (since_rx > BUS_TX_WINDOW_MS) {
+    // Missed the post-packet quiet slot; wait for the next status packet rather than
+    // transmitting blindly near the unit's next burst.
+    this->tx_armed_ = false;
+    return;
+  }
   if (this->last_announce_ms_ == 0 || now - this->last_announce_ms_ >= ANNOUNCE_INTERVAL_MS) {
     uart->write_array(NAVILINK_PRESENT, sizeof(NAVILINK_PRESENT));
     this->last_announce_ms_ = now;
-    this->last_rx_ms_ = now;
+    this->tx_armed_ = false;
     return;
   }
   if (!this->cmd_buffer.empty() && (this->last_cmd_ms_ == 0 || now - this->last_cmd_ms_ >= CMD_SPACING_MS)) {
@@ -334,7 +346,7 @@ void NavienLink::maybe_transmit(){
     cmd_buffer.pop_back();
     uart->write_array(cmd.buffer, cmd.len);
     this->last_cmd_ms_ = now;
-    this->last_rx_ms_ = now;
+    this->tx_armed_ = false;
     ESP_LOGD(TAG, "Sent command, %d left in queue", (int) this->cmd_buffer.size());
   }
 }

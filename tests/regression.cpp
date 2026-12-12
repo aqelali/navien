@@ -242,7 +242,11 @@ static void test_navilink() {
   uint32_t &now = esphome::test_millis_ref();
   now = 1000;
 
-  // Receiving a status packet in navilink mode must not transmit immediately.
+  // Must not transmit without having received a status packet first.
+  link.receive();
+  assert(uart.writes == 0);
+
+  // Receiving a status packet in navilink mode arms TX, but must not transmit immediately.
   uart.append(WATER_FRAME, sizeof(WATER_FRAME));
   link.receive();
   assert(visitor.water_count == 1 && uart.writes == 0);
@@ -252,35 +256,56 @@ static void test_navilink() {
   link.receive();
   assert(uart.writes == 0);
 
-  // At 20 ms of silence, the initial NAVILINK_PRESENT heartbeat is sent.
+  // At 20 ms of silence, the initial NAVILINK_PRESENT heartbeat is sent and TX disarms.
   now = 1020;
   link.receive();
   assert(uart.writes == 1 && uart.last_write_size == sizeof(NAVILINK_PRESENT));
   assert(memcmp(uart.last_write, NAVILINK_PRESENT, sizeof(NAVILINK_PRESENT)) == 0);
 
-  // No duplicate announce before ANNOUNCE_INTERVAL_MS (2000 ms).
-  now = 3019;
+  // Free-running timer expiry WITHOUT a fresh status packet must NOT transmit blindly.
+  now = 3500;
   link.receive();
   assert(uart.writes == 1);
 
-  // Next NAVILINK_PRESENT heartbeat fires at 2000 ms.
-  now = 3020;
+  // If a status packet arrives but the 20..60 ms window is missed, TX disarms without sending.
+  uart.append(WATER_FRAME, sizeof(WATER_FRAME));
+  link.receive();
+  now = 3561;  // 61 ms > BUS_TX_WINDOW_MS (60 ms)
+  link.receive();
+  assert(uart.writes == 1);
+
+  // A fresh status packet re-arms and transmits cleanly inside the 20..60 ms quiet window.
+  now = 4000;
+  uart.append(WATER_FRAME, sizeof(WATER_FRAME));
+  link.receive();
+  now = 4025;
   link.receive();
   assert(uart.writes == 2);
 
-  // Queued recirculation off command waits for BUS_SILENCE_MS and spaces packets by CMD_SPACING_MS.
+  // Queued recirculation off command transmits on subsequent status-packet quiet windows
+  // and respects CMD_SPACING_MS (1000 ms).
   link.send_scheduled_recirculation_off_cmd();
   assert(link.queued() == 4);  // 3 repeats + 1 follow-up
-  now = 3039;
+  now = 4500;
+  uart.append(WATER_FRAME, sizeof(WATER_FRAME));
   link.receive();
-  assert(uart.writes == 2);
-  now = 3040;
+  now = 4520;
   link.receive();
   assert(uart.writes == 3 && link.queued() == 3);
-  now = 4039;
+
+  // Too soon (< 1000 ms since last command): must not send yet.
+  now = 5400;
+  uart.append(WATER_FRAME, sizeof(WATER_FRAME));
   link.receive();
-  assert(uart.writes == 3);
-  now = 4040;
+  now = 5420;
+  link.receive();
+  assert(uart.writes == 3 && link.queued() == 3);
+
+  // After CMD_SPACING_MS, next status-packet quiet window sends the next queued packet.
+  now = 5530;
+  uart.append(WATER_FRAME, sizeof(WATER_FRAME));
+  link.receive();
+  now = 5550;
   link.receive();
   assert(uart.writes == 4 && link.queued() == 2);
 }
